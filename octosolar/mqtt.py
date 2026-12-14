@@ -192,6 +192,10 @@ class Cerbo:
     def _wait(self, operation, deadline=None):
         remaining = self.timeout if deadline is None else max(0, deadline - time.monotonic())
         if not self._error and not self._signal.wait(remaining):
+            # An absent guard topic ends this cycle. Keep the transport usable
+            # for an ownership check and release on a different topic.
+            if operation.startswith("read of "):
+                raise CerboError(f"GX {operation} timed out")
             self._error = f"GX {operation} timed out"
         if self._error:
             raise CerboError(self._error)

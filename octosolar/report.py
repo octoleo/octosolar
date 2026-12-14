@@ -3,6 +3,7 @@
 from collections import Counter
 from dataclasses import asdict
 import json
+from keyword import iskeyword
 
 from . import catalog
 
@@ -44,7 +45,8 @@ def show(report, as_json=False):
 def _flatten(path, obj):
     if isinstance(obj, dict):
         for key, value in obj.items():
-            suffix = "." + key if key.isidentifier() else "[" + json.dumps(key) + "]"
+            dotted = key.isidentifier() and not iskeyword(key) and key not in ("get", "items", "values")
+            suffix = "." + key if dotted else "[" + json.dumps(key) + "]"
             yield from _flatten(path + suffix, value)
     elif isinstance(obj, list):
         for i, value in enumerate(obj):

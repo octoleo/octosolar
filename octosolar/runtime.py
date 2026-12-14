@@ -114,10 +114,25 @@ def _tick(config, args, controller, stop):
     return 1 if result["errors"] else 0
 
 
+def _finish(controller):
+    try:
+        controller.release()
+    except (OSError, CerboError) as exc:
+        if controller.marker.exists():
+            raise CerboError(f"Cannot confirm grid override release ({exc}). Check the GX now "
+                             "and use 'octosolar release-override' after restoring access.") from exc
+        raise
+
+
 def run(config, args):
     if args.live and (args.once or args.rule is not None):
         raise ValueError("--live requires continuous operation with the enabled rule set")
-    with exclusive(), stopping() as stop, ExitStack() as stack:
+    with exclusive(optional=args.once) as owner, stopping() as stop, ExitStack() as stack:
+        if not owner:
+            # A one-off preview must not compete with the service for its files.
+            result = engine.plan(config, selected(args.rule), [capture(config)], "dry-run")[0]
+            report.show(result, args.json)
+            return int(bool(result["errors"]))
         controller = None
         if args.live:
             config.check_live()
@@ -126,8 +141,8 @@ def run(config, args):
             if (state_dir() / "grid-override.json").exists():
                 raise ValueError("unresolved grid override, inspect the GX and use release-override")
             gx = stack.enter_context(Cerbo(**config.cerbo))
-            controller = Controller(config, gx)
-            stack.callback(controller.release)
+            controller = Controller(config, gx, stop=stop)
+            stack.callback(_finish, controller)
         while not stop.is_set():
             due = time.monotonic() + config.interval
             status = _tick(config, args, controller, stop)

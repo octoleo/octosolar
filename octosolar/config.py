@@ -73,6 +73,8 @@ class Config:
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o022:
             raise ValueError("live configuration must be a user-owned file without group or other write access")
+        if load() != self:
+            raise ValueError("configuration changed, restart to apply the reviewed settings")
 
 
 def load() -> Config:
