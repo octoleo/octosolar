@@ -51,7 +51,7 @@ class RulesTests(unittest.TestCase):
                 history.append(cerbo.now)
                 cerbo.note(str(len(history)))
                 if weather.get("temperature") is None and weather.get("absent") is None:
-                    cerbo.note((cerbo.now + timedelta(hours=2)).isoformat())
+                    cerbo.note((cerbo.now + timedelta(hours=2)).strftime("%Y-%m-%d %H:%M:%S %Z"))
                 if weather.sensors["ch_soil"][0].humidity == 0:
                     soc = math.floor(solar.dashboard.battery.soc_percent)
                     cerbo.propose("minimum_soc_percent", cerbo.current("minimum_soc_percent"), "keep")
@@ -61,7 +61,7 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(len(values), 65)
         for value in values:
             self.assertIsNone(value["error"])
-            self.assertEqual(value["notes"], ["1", "2026-12-14T09:04:01+00:00"])
+            self.assertEqual(value["notes"], ["1", "2026-12-14 09:04:01 UTC"])
             self.assertEqual(value["inputs"]["solar.dashboard.battery.soc_percent"], 98.3)
             self.assertEqual(value["inputs"]["weather.sensors.ch_soil[0].humidity"], 0)
             self.assertEqual(value["inputs"]["cerbo.current.minimum_soc_percent"], 30)

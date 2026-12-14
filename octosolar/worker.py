@@ -4,10 +4,13 @@ import builtins
 import ctypes as c
 import datetime
 import errno
+from inspect import CO_ASYNC_GENERATOR, CO_COROUTINE, CO_GENERATOR, CO_VARARGS, CO_VARKEYWORDS
 import json
 import math
 import resource
 import sys
+import time
+from types import SimpleNamespace
 
 # Action codes from Linux seccomp.h. Allow only computation and writing the
 # result. The parent closes unrelated descriptors and bounds the output file.
@@ -48,8 +51,13 @@ def isolate():
 
 
 def _import(name, globals=None, locals=None, fromlist=(), level=0):
-    if level == 0 and name in ("math", "datetime"):
-        return sys.modules[name]
+    if level == 0 and name == "math":
+        return math
+    if level == 0 and name == "datetime":
+        return datetime
+    if level == 0 and name == "time":
+        # datetime.strftime delegates formatting to the time module.
+        return SimpleNamespace(strftime=time.strftime)
     raise ImportError("only math and datetime are available")
 
 
@@ -144,10 +152,11 @@ def _load(code):
              "Snapshot": Snapshot, "Cerbo": Cerbo}
     exec(code, scope)
     fn = scope.get("evaluate")
+    unsupported = CO_VARARGS | CO_VARKEYWORDS | CO_GENERATOR | CO_COROUTINE | CO_ASYNC_GENERATOR
     if (not isinstance(fn, type(_load)) or fn.__code__.co_argcount != 3
             or fn.__code__.co_varnames[:3] != ("solar", "weather", "cerbo")
             or fn.__code__.co_kwonlyargcount
-            or fn.__code__.co_flags & (0x04 | 0x08 | 0x20 | 0x80 | 0x200)):
+            or fn.__code__.co_flags & unsupported):
         raise ValueError("expected a regular def evaluate(solar, weather, cerbo)")
     return fn
 
