@@ -1,0 +1,11 @@
+#!/usr/bin/python3 -I
+"""Start the installed package or run directly from a source checkout."""
+from pathlib import Path
+import sys
+
+root = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(root if (root / "octosolar/__main__.py").is_file() else root / "lib/octosolar"))
+
+from octosolar.__main__ import main
+
+sys.exit(main())
