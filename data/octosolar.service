@@ -1,0 +1,17 @@
+[Unit]
+Description=OctoSolar daily recording and dry-run rules
+Documentation=man:octosolar(1)
+After=octoecon.service octovicon.service
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/octosolar run --dry-run
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=15
+RestartPreventExitStatus=2
+
+[Install]
+WantedBy=default.target
