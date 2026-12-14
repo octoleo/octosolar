@@ -101,8 +101,8 @@ def _valid(result):
 
 
 def _run(data, frames):
-    payload = json.dumps({"source": data.decode("utf-8"), "frames": frames},
-                         allow_nan=False, separators=(",", ":")).encode()
+    source = json.dumps(data.decode("utf-8")).encode()
+    payload = b'{"source":' + source + b',"frames":[' + b",".join(frames) + b"]}"
     # File size is kernel-limited in the worker. A pipe with capture_output
     # could grow without bound if a faulty rule flooded standard output.
     with TemporaryFile() as output:
@@ -142,9 +142,16 @@ def evaluate(path: Path, frames: list[dict], *, require_enabled: bool = False) -
     data = _read(path, 65536)
     if require_enabled and not _approved(marker, data):
         raise ValueError(f"{path.stem} is disabled or has changed")
-    results = []
-    for offset in range(0, len(frames), 64):
-        batch = [{key: frame[key] for key in ("timestamp_utc", "solar", "weather", "current")}
-                 for frame in frames[offset:offset + 64]]
+    results, batch, size = [], [], 0
+    for frame in frames:
+        sample = {key: frame[key] for key in ("timestamp_utc", "solar", "weather", "current")}
+        encoded = json.dumps(sample, allow_nan=False, separators=(",", ":")).encode()
+        # A dashboard with many devices can be much larger than a typical sample.
+        if batch and (len(batch) == 64 or size + len(encoded) > 4 * 1024 * 1024):
+            results.extend(_run(data, batch))
+            batch, size = [], 0
+        batch.append(encoded)
+        size += len(encoded)
+    if batch:
         results.extend(_run(data, batch))
     return results
