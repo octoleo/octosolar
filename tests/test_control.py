@@ -195,3 +195,19 @@ dc_feed_in_excess = [0, 1]
             Controller(self.config, self.gx).recover()
         self.assertEqual(self.gx.writes, [(GRID, -100), (GRID, -200)])
         self.assertEqual(self.gx.values[GRID], -100)
+
+    def test_config_changes_disarm_the_running_controller(self):
+        path = config.config_dir() / "config.toml"
+        path.write_text(path.read_text().replace("live = true", "live = false"))
+        with self.assertRaisesRegex(ValueError, "configuration changed"):
+            self.controller.apply(self.frame, proposals(grid_setpoint_w=-100))
+        self.assertFalse(self.gx.writes)
+
+    def test_log_failure_prevents_new_changes_but_never_prevents_release(self):
+        self.controller.apply(self.frame, proposals(grid_setpoint_w=-100))
+        with patch("octosolar.control.audit", side_effect=OSError("no space")), patch("sys.stderr"):
+            self.controller.release()
+            with self.assertRaises(OSError):
+                self.controller.apply(self.frame, proposals(minimum_soc_percent=50))
+        self.assertEqual(self.gx.writes, [(GRID, -100), (GRID, None)])
+        self.assertFalse(self.controller.marker.exists())

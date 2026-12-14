@@ -37,7 +37,7 @@ def parser():
     for action in ("enable", "disable"):
         sub.add_parser(action).add_argument("name", help="rule name without .py")
     check = cmd.add_parser("validate", help="check the syntax and signature of installed rules")
-    run = cmd.add_parser("run", help="record and evaluate every interval, dry run by default")
+    run = cmd.add_parser("run", allow_abbrev=False, help="record and evaluate every interval, dry run by default")
     mode = run.add_mutually_exclusive_group()
     mode.add_argument("--dry-run", action="store_true", help="use local files only")
     mode.add_argument("--live", action="store_true", help="apply authorized settings to the configured Cerbo")
@@ -55,7 +55,7 @@ def parser():
         operation.add_argument("--rule", metavar="NAME", help="select one rule, even if disabled, offline only")
     for operation in (inspect, run, replay):
         operation.add_argument("--json", action="store_true", help="machine-readable output")
-    connect = cmd.add_parser("connect", help="verify a GX session and read the saved target")
+    connect = cmd.add_parser("connect", allow_abbrev=False, help="verify a GX session and read the saved target")
     connect.add_argument("--reset-auth", action="store_true")
     connect.add_argument("--trust-new-certificate", action="store_true")
     cmd.add_parser("release-override", help="clear a matching temporary override after interruption")

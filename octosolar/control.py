@@ -1,10 +1,12 @@
 """The only path from proposals to authorized, verified ESS changes."""
 
+import json
+import sys
+
 from . import catalog, recording
 from .config import state_dir
 from .files import audit, now, save
 from .mqtt import CerboError
-import json
 
 
 GRID = "grid_setpoint_w"
@@ -44,11 +46,9 @@ def _native_checks(gx, targets):
     ):
         value = _read(gx, name)
         _require(value in allowed, f"native ESS unavailable or busy: {name}={value}")
-    if GRID not in targets:
-        return
     for name, neutral in (("force_charge", 0), ("feed_in_override", 0), ("discharge_override_w", -1)):
         _require(_read(gx, name) == neutral, f"another ESS override is active: {name}")
-    target = targets[GRID]
+    target = targets.get(GRID, 0)
     if target >= 0:
         return
     _require(_read(gx, "battery_life_state") in (2, 3, 4, 10), "ESS reserve protection active")
@@ -65,7 +65,8 @@ def _native_checks(gx, targets):
 class Controller:
     """Track only the volatile target that this instance requested."""
 
-    def __init__(self, config, gx):
+    def __init__(self, config, gx, *, stop=None):
+        self.stop = stop
         self.config = config
         self.gx = gx
         self.marker = state_dir() / "grid-override.json"
@@ -89,14 +90,23 @@ class Controller:
     def _write(self, name, previous, value):
         prop = catalog.PROPERTIES[name]
         details = dict(name=name, previous=previous, value=value, cerbo=self.owner)
-        audit("requested", **details)
+        def log(event, **extra):
+            try:
+                audit(event, **details, **extra)
+            except OSError as exc:
+                # Losing the log disk must not prevent a verified release.
+                if name != GRID or value is not None:
+                    raise
+                print(f"Cannot log override release ({event}): {exc}", file=sys.stderr)
+
+        log("requested")
         try:
             actual = self.gx.write(prop.path, value)
             _require(actual == value, f"{name} readback mismatch")
         except (CerboError, OSError) as exc:
-            audit("unconfirmed", **details, error=str(exc))
+            log("unconfirmed", error=str(exc))
             raise
-        audit("verified", **details)
+        log("verified")
         return dict(name=name, previous=previous, value=actual, verified=True)
 
     def release(self):
@@ -158,6 +168,8 @@ class Controller:
                 _native_checks(self.gx, targets)
             _require(_read(self.gx, name) == before, f"{name} changed during verification")
             _verify_inputs(self.config, frame)
+            self.config.check_live()
+            _require(self.stop is None or not self.stop.is_set(), "controller stopping")
             if name == GRID:
                 # A disconnect during a change can leave either our old target
                 # or the new one in effect. Preserve both until readback.

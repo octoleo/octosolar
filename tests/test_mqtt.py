@@ -131,3 +131,11 @@ class GXTests(unittest.TestCase):
         with self.gx(reset_auth=True, password_file=self.password):
             pass
         self.assertEqual(self.server.posts, 3)
+
+    def test_missing_guard_topic_still_allows_override_cleanup(self):
+        with self.gx(password_file=self.password, ca_file=self.ca) as gx:
+            self.assertEqual(gx.write(SETPOINT, -50), -50)
+            with self.assertRaisesRegex(CerboError, "timed out"):
+                gx.read("system/0/LoadShedding/Active")
+            self.assertEqual(gx.read(SETPOINT), -50)
+            self.assertIsNone(gx.write(SETPOINT, None))
