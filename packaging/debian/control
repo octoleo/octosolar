@@ -1,0 +1,14 @@
+Package: octosolar
+Architecture: all
+Section: utils
+Priority: optional
+Maintainer: Llewellyn van der Merwe <llewellyn@vdm.io>
+Depends: python3 (>= 3.12), python3-paho-mqtt, libseccomp2, ca-certificates, systemd (>= 252), dbus-user-session, init-system-helpers (>= 1.66)
+Recommends: bash-completion, man-db, libpam-systemd
+Suggests: octovicon, octoecon
+Homepage: https://github.com/octoleo/octosolar
+Description: Local weather and energy rules for Victron ESS
+ OctoSolar reads OctoViCon and OctoECon snapshots, records observations
+ and evaluates user-defined Python rules. Replay recorded conditions
+ offline or review proposals in dry runs. Live Cerbo control requires
+ explicit configuration. The packaged user service runs in dry-run mode.

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+if [ "$1" = remove ] && [ "${DPKG_ROOT:-/}" = / ] && [ -d /run/systemd/system ]; then
+    deb-systemd-invoke --user stop octosolar.service
+fi
+case "$1" in
+    remove|upgrade|deconfigure) py3clean "${DPKG_ROOT:-}/usr/lib/octosolar" ;;
+esac

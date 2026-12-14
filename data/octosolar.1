@@ -1,0 +1,230 @@
+.TH OCTOSOLAR 1 "December 2026" "OctoSolar" "User Commands"
+.SH NAME
+octosolar \- evaluate weather and energy rules for Victron ESS
+.SH SYNOPSIS
+.B octosolar init
+.RB [ \-\-host
+.I HOST
+.B \-\-portal\-id
+.IR ID ]
+.br
+.B octosolar inspect
+.RB { solar " | " weather " | " cerbo }
+.RB [ \-\-json ]
+.br
+.B octosolar rule
+.RB { enable " | " disable }
+.I NAME
+.br
+.B octosolar rule list
+.br
+.B octosolar validate
+.RB [ \-\-rule
+.IR NAME ]
+.br
+.B octosolar run
+.RB [ \-\-dry\-run ]
+.RB [ \-\-once ]
+.RB [ \-\-rule
+.IR NAME ]
+.RB [ \-\-json ]
+.br
+.B octosolar record \-\-duration
+.I DURATION
+.B \-\-output
+.I FILE
+.br
+.B octosolar replay
+.I FILE
+.RB [ \-\-rule
+.IR NAME ]
+.RB [ \-\-summary ]
+.RB [ \-\-json ]
+.br
+.B octosolar share
+.I FILE
+.B \-\-output
+.I COPY
+.br
+.B octosolar connect
+.RB [ \-\-reset\-auth ]
+.RB [ \-\-trust\-new\-certificate ]
+.br
+.B octosolar run \-\-live
+.RB [ \-\-json ]
+.br
+.B octosolar release\-override
+.br
+.B octosolar
+.RB { status " | " start " | " stop " | " restart }
+.br
+.B octosolar
+.RB { enable " | " disable }
+.RB [ \-\-now ]
+.br
+.B octosolar logs
+.RB [ \-\-follow ]
+.br
+.B octosolar
+.RB [ \-\-help " | " \-\-version ]
+.SH DESCRIPTION
+OctoSolar reads local OctoViCon and OctoECon status files every ten seconds
+by default. It records paired observations and evaluates enabled Python
+rules. Use the same desktop account as the monitors.
+.PP
+Dry runs and replay require no connection to a Cerbo GX.
+The packaged systemd user service explicitly requests a dry run.
+Only one foreground or service controller can run per state directory.
+.SH WARNING
+Live control can discharge a battery, change grid export or damage equipment.
+Confirm site limits, permission to export and device behaviour before
+allowing any writes. Saved changes can persist after exit. A connection
+failure may leave an override active. Inspect the GX after an interruption.
+You are responsible for your rules, settings and equipment.
+.SH RULES
+.TP
+.B init
+Create a private configuration and rule directory.
+Supply both the GX hostname and portal ID for a future connection,
+or omit both for offline use.
+.TP
+.B inspect
+Explore available measurements and the supported Cerbo properties.
+.TP
+.B validate
+Check rule syntax and the
+.B evaluate(solar, weather, cerbo)
+entry point. Use
+.B \-\-rule
+to select one rule by name without its .py suffix.
+.TP
+.BR "rule enable" ", " "rule disable" ", " "rule list"
+Approve the current content of a rule, revoke approval, or list rules.
+New and edited rules require explicit approval for automatic use.
+Enabling a rule does not authorize device writes.
+.TP
+.B run
+Evaluate enabled rules in the foreground. Dry run is the default.
+Use
+.B \-\-once
+for one dry observation or
+.B \-\-rule
+to test a single rule before approval.
+Use
+.B \-\-json
+for machine-readable reports.
+.SH RECORDINGS
+.TP
+.B record
+Capture a separate JSON Lines file over a specified period such as
+.BR 24h .
+Daily recordings are enabled automatically during normal operation.
+The default retention is 30 UTC days. Adjust
+.B enabled
+and
+.B retention_days
+in the
+.B [recording]
+section. Manual recordings are exempt from automatic retention.
+.TP
+.B replay
+Test current rules against the original observations and their timestamps.
+Use
+.B \-\-summary
+to summarize results.
+Replay shows proposed decisions. It cannot predict how the physical system
+would have responded to a change.
+.TP
+.B share
+Write a local copy of selected measurements for review.
+No data is uploaded. Inspect the output before sharing it.
+Timestamps and energy use may reveal household activity.
+.SH CERBO CONTROL
+.TP
+.B connect
+Check GX access and authentication. Verify the certificate fingerprint
+independently before approving a self-signed certificate.
+Use
+.B \-\-reset\-auth
+to renew a session and
+.B \-\-trust\-new\-certificate
+only after verifying a replacement certificate.
+.TP
+.B run \-\-live
+Run approved rules against the configured GX.
+Requires an explicit
+.B live = true
+setting in
+.BR [control] ,
+a configured
+.B [cerbo]
+section and property bounds in
+.BR [limits] .
+Stop the dry-run service before starting a live controller.
+Review the installed control guide first.
+.TP
+.B release\-override
+Request release of an owned, matching grid override after interruption.
+This command can write to the GX. Check the resulting target at the GX.
+Saved ESS settings are separate.
+.SH USER SERVICE
+.TP
+.BR status ", " start ", " stop ", " restart
+Inspect the current state or control the user service.
+Restart after editing the configuration.
+.TP
+.BR enable ", " disable
+Enable or disable the dry-run service at login. Add
+.B \-\-now
+to start or stop it immediately.
+.TP
+.B logs
+Read the user service journal. Add
+.B \-\-follow
+for new messages.
+.SH FILES
+.TP
+.I ~/.config/octosolar/config.toml
+Monitor paths and intervals, recording settings, GX connection and limits.
+.TP
+.I ~/.config/octosolar/rules/
+One Python source file per rule. The .enabled subdirectory stores approvals.
+.TP
+.I ~/.cache/octovicon/status.json
+Solar and battery observations.
+.TP
+.I ~/.cache/octoecon/status.json
+Weather measurements.
+.TP
+.I ~/.local/state/octosolar/
+Latest report in status.json, control history in changes.jsonl and
+automatic recordings in recordings/octosolar\-YYYY\-MM\-DD.jsonl.
+.TP
+.I /usr/share/doc/octosolar/
+Rule-writing guide, examples and references. Read docs/live.md before use.
+.PP
+Absolute XDG_CONFIG_HOME, XDG_CACHE_HOME and XDG_STATE_HOME override
+the respective base directories under the home directory.
+.SH EXAMPLES
+Set up recording and dry runs without connecting to a GX.
+.PP
+.nf
+octosolar init
+octosolar inspect solar
+octosolar inspect weather
+octosolar run \-\-once \-\-dry\-run \-\-json
+octosolar enable \-\-now
+.fi
+.PP
+Test a rule saved as daylight.py against a manual recording.
+.PP
+.nf
+octosolar validate \-\-rule daylight
+octosolar record \-\-duration 24h \-\-output monday.jsonl
+octosolar replay monday.jsonl \-\-rule daylight \-\-summary
+.fi
+.SH SEE ALSO
+.BR octoecon (1),
+.BR octovicon (1),
+.BR systemctl (1),
+.BR journalctl (1)
